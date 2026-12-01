@@ -437,18 +437,22 @@ elif SHOT in ('s3', 's4', 's5', 's6'):
     elif SHOT == 's5':
         # the fall: camera rides above and behind Little Boy, the city opens below (screen time compresses 43 s)
         lb = b29.little_boy(); lb.rotation_mode = 'XYZ'
-        def bomb(tau):   # real fall seconds
-            return REL + fwd * (V * tau - 0.5 * 1.1 * tau * tau) * (1 - 0.35 * sm(tau / 43)) + Vector((0, 0, -0.5 * G0 * tau * tau * (1 - 0.55 * sm(tau / 43))))
-        def tau_of(t): return 43.0 * sm(t / 7.0) * 0.82 + 2.0 * (t / 7.0)
+        def bomb(tau):   # real fall seconds: 8,870 m in 43 s, ~4.6 km forward travel
+            u = min(max(tau, 0), 43.0) / 43.0
+            return REL + fwd * 4600 * (1 - (1 - u) ** 1.8) + Vector((0, 0, -8870 * u ** 1.45))
+        def tau_of(t): return 41.0 * sm(t / 7.0) ** 0.85
         for f in frames:
             t = f / FPS; tau = tau_of(t); p = bomb(tau)
             v = bomb(tau + .05) - bomb(tau - .05)
-            pitch = -math.atan2(v.z, (v.x * fwd.x + v.y * fwd.y))
+            pitch = -math.atan2(v.z, max(1e-3, v.x * fwd.x + v.y * fwd.y))
             key_obj(lb, f, p, Euler((math.sin(t * 1.3) * .03, pitch, HDG), 'XYZ'))
         cam = camera(35)
         for f in frames:
             t = f / FPS; tau = tau_of(t); p = bomb(tau)
-            eye = p - fwd * 9 + rgt * 2.5 + Vector((0, 0, 6))
+            # ride with the bomb, then let it go: the camera brakes and the bomb drops away toward the city
+            tc = tau
+            pc = bomb(tc)
+            eye = pc - fwd * 9 + rgt * 2.5 + Vector((0, 0, 6))
             tgt = p + fwd * 1 + Vector((0, 0, -1.5))
             key_obj(cam, f, eye, look_rot(eye, tgt))
     elif SHOT == 's6':
