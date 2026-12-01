@@ -1,6 +1,31 @@
 {
- "data/1945/osti_atom-2.jpg": "https://www.osti.gov/opennet/manhattan-project-history/images/atom-2.jpg",
- "data/1945/osti_Manhattan_Banner.jpg": "https://www.osti.gov/opennet/manhattan-project-history/images/Manhattan_Banner.jpg",
- "data/1945/osti_HiroshimaPreAttackLarge.gif": "https://www.osti.gov/opennet/manhattan-project-history/images/HiroshimaPreAttackLarge.gif",
- "data/1945/osti_HiroshimaPostAttackLarge.gif": "https://www.osti.gov/opennet/manhattan-project-history/images/HiroshimaPostAttackLarge.gif"
+ "errors": [],
+ "found": [
+  [
+   "data/1945/nara_540225_29-1259a.TIF",
+   "https://catalog.archives.gov/medialz/arcmedia/media/images/29/13/29-1259a.TIF",
+   5145282
+  ],
+  [
+   "data/1945/nara_540225_243-HP-1-3_29-1259M.TIF",
+   "https://catalog.archives.gov/medialz/stillpix/243-hp/243-HP-1-3_29-1259M.TIF",
+   5145282
+  ],
+  [
+   "data/1945/nara_540226_29-1260a.TIF",
+   "https://catalog.archives.gov/medialz/arcmedia/media/images/29/13/29-1260a.TIF",
+   5085282
+  ],
+  [
+   "data/1945/nara_540226_243-HP-1-4_29-1260M.TIF",
+   "https://catalog.archives.gov/medialz/stillpix/243-hp/243-HP-1-4_29-1260M.TIF",
+   5085282
+  ],
+  [
+   "data/1945/nara_22345671_243-HP-I-31-2.jpg",
+   "https://catalog.archives.gov/medialz/stillpix/243-hp/243-HP-I-31-2.jpg",
+   1363754
+  ]
+ ],
+ "commons": []
 }
