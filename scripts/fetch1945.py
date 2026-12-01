@@ -34,3 +34,4 @@ for t, u, w, hh in sorted(log.get('commons_list', []), key=lambda r: -(r[2] or 0
     if b and len(b) > 30000:
         fn = 'data/1945/commons_' + re.sub(r'[^A-Za-z0-9._-]', '_', t.replace('File:', ''))[:90]; open(fn, 'wb').write(b); seen += 1
 print(json.dumps(log, indent=1)[:4000])
+# run 1796128278

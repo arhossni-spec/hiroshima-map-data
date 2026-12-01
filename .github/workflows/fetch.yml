@@ -1,5 +1,7 @@
 name: fetch map data
 on:
+  push:
+    paths: ['scripts/fetch1945.py']
   workflow_dispatch:
 permissions:
   contents: write
