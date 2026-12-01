@@ -1,0 +1,35 @@
+name: render 3D Hiroshima
+on:
+  push:
+    paths: ['blender/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        chunk: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - run: pip install bpy==5.3.0 numpy
+      - run: |
+          SHOT=$(cat blender/shot.txt)
+          A=$(( ${{ matrix.chunk }} * 9 + 1 )); B=$(( A + 8 ))
+          python blender/scene.py --buildings data/buildings.json --frames $A $B --res 1920 1080 --samples 40 --exp -3 --shot $SHOT --out out/$SHOT
+      - run: |
+          SHOT=$(cat blender/shot.txt)
+          git config user.name "render-bot"; git config user.email "render-bot@users.noreply.github.com"
+          mkdir -p /tmp/f && cp out/$SHOT/*.jpg /tmp/f/
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            git fetch origin renders && git checkout -B renders origin/renders || git checkout --orphan renders
+            git rm -rq --cached . 2>/dev/null || true
+            mkdir -p frames/$SHOT && cp /tmp/f/*.jpg frames/$SHOT/
+            git add frames && git commit -qm "frames $SHOT chunk ${{ matrix.chunk }}" && git push origin renders && break
+            sleep $((RANDOM % 20 + 5)); git reset -q --hard
+          done
