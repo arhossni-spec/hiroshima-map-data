@@ -1,0 +1,43 @@
+name: render Hiroshima film
+on:
+  push:
+    paths: ['film/go.txt']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        job: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - run: pip install bpy==5.3.0 numpy scipy pillow
+      - name: render
+        run: |
+          read S A B N <<< "$(python film/job.py ${{ matrix.job }})"
+          echo "$S $A $B" > /tmp/job.txt
+          python film/film.py --shot $S --frames $A $B --res 1920 1080 --samples 28 --out /tmp/out/$S
+      - name: encrypt (public key only, frames are unreadable without the private key) and store
+        run: |
+          read S A B <<< "$(cat /tmp/job.txt)"
+          NAME=$(printf "%s-%04d" $S $A)
+          tar -C /tmp/out -cf /tmp/$NAME.tar $S
+          openssl rand -hex 32 > /tmp/k.bin
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in /tmp/$NAME.tar -out /tmp/$NAME.bin -pass file:/tmp/k.bin
+          openssl pkeyutl -encrypt -pubin -inkey film/filmpub.pem -in /tmp/k.bin -out /tmp/$NAME.key
+          rm -f /tmp/k.bin /tmp/$NAME.tar
+          git config user.name "render-bot"; git config user.email "render-bot@users.noreply.github.com"
+          for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+            git fetch origin film-out && git checkout -B film-out origin/film-out || git checkout --orphan film-out
+            git rm -rq --cached . 2>/dev/null || true
+            mkdir -p enc && cp /tmp/$NAME.bin /tmp/$NAME.key enc/
+            git add enc && git commit -qm "film $NAME" && git push origin film-out && break
+            sleep $((RANDOM % 25 + 5)); git reset -q --hard
+          done

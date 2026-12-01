@@ -1,0 +1,42 @@
+[
+ {
+  "name": "tinian_sat_z15",
+  "source": "esri",
+  "z": 15,
+  "tile_x0": 29632,
+  "tile_y0": 14992,
+  "tiles_w": 14,
+  "tiles_h": 21,
+  "ok": 294
+ },
+ {
+  "name": "tinian_dem_z12",
+  "source": "terrain",
+  "z": 12,
+  "tile_x0": 3703,
+  "tile_y0": 1873,
+  "tiles_w": 4,
+  "tiles_h": 5,
+  "ok": 20
+ },
+ {
+  "name": "iwo_sat_z15",
+  "source": "esri",
+  "z": 15,
+  "tile_x0": 29241,
+  "tile_y0": 14051,
+  "tiles_w": 10,
+  "tiles_h": 9,
+  "ok": 90
+ },
+ {
+  "name": "iwo_dem_z12",
+  "source": "terrain",
+  "z": 12,
+  "tile_x0": 3654,
+  "tile_y0": 1756,
+  "tiles_w": 3,
+  "tiles_h": 2,
+  "ok": 6
+ }
+]
