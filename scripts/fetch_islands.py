@@ -47,9 +47,35 @@ def mosaic(name, src, z, lon0, lat0, lon1, lat1):
     meta = dict(name=name, source=src, z=z, tile_x0=x0, tile_y0=y0, tiles_w=x1 - x0 + 1, tiles_h=y1 - y0 + 1, ok=ok)
     print(meta); return meta
 
+import concurrent.futures as cf
+def mosaic_fast(name, src, z, lon0, lat0, lon1, lat1):
+    xa, ya = tile_xy(lon0, lat1, z); xb, yb = tile_xy(lon1, lat0, z)
+    x0, y0, x1, y1 = int(xa), int(ya), int(xb), int(yb)
+    W, H = (x1 - x0 + 1) * 256, (y1 - y0 + 1) * 256
+    img = Image.new('RGB', (W, H)); ok = 0
+    coords = [(tx, ty) for ty in range(y0, y1 + 1) for tx in range(x0, x1 + 1)]
+    with cf.ThreadPoolExecutor(12) as ex:
+        res = list(ex.map(lambda c: (c, get(SOURCES[src].format(z=z, x=c[0], y=c[1]))), coords))
+    for (tx, ty), b in res:
+        if not b: continue
+        try:
+            t = Image.open(io.BytesIO(b)).convert('RGB')
+            if t.size != (256, 256): t = t.resize((256, 256))
+            img.paste(t, ((tx - x0) * 256, (ty - y0) * 256)); ok += 1
+        except Exception as e: print('bad tile', e)
+    fn = f'{OUT}/{name}.png' if src == 'terrain' else f'{OUT}/{name}.jpg'
+    if src == 'terrain': img.save(fn)
+    else: img.save(fn, quality=92)
+    meta = dict(name=name, source=src, z=z, tile_x0=x0, tile_y0=y0, tiles_w=x1 - x0 + 1, tiles_h=y1 - y0 + 1, ok=ok, n=len(coords))
+    print(meta); return meta
 jobs = [
-  ('pacific_dem_z6', 'terrain', 6, 116.0, 6.0, 163.0, 45.0),
-  ('pacific_dem_z7', 'terrain', 7, 124.0, 30.0, 142.0, 40.0),
+  ('sat_z7', 'eox', 7, 123.0, 11.0, 154.0, 39.5),
+  ('sat_z9', 'eox', 9, 127.5, 30.5, 140.5, 38.5),
+  ('sat_z11', 'eox', 11, 131.3, 33.6, 133.7, 35.1),
+  ('sat_z13', 'eox', 13, 132.15, 34.15, 132.8, 34.6),
+  ('dem_z8', 'terrain', 8, 127.5, 30.5, 140.5, 38.5),
+  ('dem_z10', 'terrain', 10, 131.3, 33.6, 133.7, 35.1),
+  ('dem_z12', 'terrain', 12, 132.15, 34.15, 132.8, 34.6),
 ]
-metas = [mosaic(*j) for j in jobs]
-json.dump(metas, open(f'{OUT}/pacific.json', 'w'), indent=1)
+metas = [mosaic_fast(*j) for j in jobs]
+json.dump(metas, open(f'{OUT}/sat.json', 'w'), indent=1)
