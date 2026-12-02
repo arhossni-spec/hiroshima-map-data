@@ -48,10 +48,8 @@ def mosaic(name, src, z, lon0, lat0, lon1, lat1):
     print(meta); return meta
 
 jobs = [
-  ('tinian_sat_z15', 'esri', 15, 145.55, 14.90, 145.70, 15.11),
-  ('tinian_dem_z12', 'terrain', 12, 145.50, 14.85, 145.75, 15.16),
-  ('iwo_sat_z15', 'esri', 15, 141.26, 24.73, 141.36, 24.81),
-  ('iwo_dem_z12', 'terrain', 12, 141.20, 24.70, 141.40, 24.84),
+  ('pacific_dem_z6', 'terrain', 6, 120.0, 10.0, 150.0, 42.0),
+  ('pacific_dem_z7', 'terrain', 7, 124.0, 30.0, 142.0, 40.0),
 ]
 metas = [mosaic(*j) for j in jobs]
-json.dump(metas, open(f'{OUT}/islands.json', 'w'), indent=1)
+json.dump(metas, open(f'{OUT}/pacific.json', 'w'), indent=1)
