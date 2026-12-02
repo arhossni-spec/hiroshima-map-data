@@ -1,0 +1,41 @@
+name: render mushroom cloud sprites
+on:
+  push:
+    paths: ['cloud/go.txt']
+permissions:
+  contents: write
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        job: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - run: pip install bpy==5.3.0
+      - name: render
+        run: |
+          python -c "import json;d=json.load(open('cloud/spec.json'));j=${{ matrix.job }};json.dump(d[j*20:(j+1)*20],open('/tmp/part.json','w'))"
+          mkdir -p /tmp/out/cloud
+          CLOUD_RES=640 CLOUD_SPP=20 python cloud/cloud.py /tmp/out/cloud /tmp/part.json
+      - name: encrypt and store
+        run: |
+          NAME=$(printf "cl-%02d" ${{ matrix.job }})
+          tar -C /tmp/out -cf /tmp/$NAME.tar cloud
+          openssl rand -hex 32 > /tmp/k.bin
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in /tmp/$NAME.tar -out /tmp/$NAME.bin -pass file:/tmp/k.bin
+          openssl pkeyutl -encrypt -pubin -inkey cloud/filmpub.pem -in /tmp/k.bin -out /tmp/$NAME.key
+          rm -f /tmp/k.bin /tmp/$NAME.tar
+          git config user.name "render-bot"; git config user.email "render-bot@users.noreply.github.com"
+          for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+            git fetch origin film-out && git checkout -B film-out origin/film-out || git checkout --orphan film-out
+            git rm -rq --cached . 2>/dev/null || true
+            mkdir -p enc && cp /tmp/$NAME.bin /tmp/$NAME.key enc/
+            git add enc && git commit -qm "cloud $NAME" && git push origin film-out && break
+            sleep $((RANDOM % 25 + 5)); git reset -q --hard
+          done
