@@ -1,0 +1,22 @@
+[
+ {
+  "name": "pacific_dem_z6",
+  "source": "terrain",
+  "z": 6,
+  "tile_x0": 53,
+  "tile_y0": 23,
+  "tiles_w": 6,
+  "tiles_h": 8,
+  "ok": 48
+ },
+ {
+  "name": "pacific_dem_z7",
+  "source": "terrain",
+  "z": 7,
+  "tile_x0": 108,
+  "tile_y0": 48,
+  "tiles_w": 7,
+  "tiles_h": 5,
+  "ok": 35
+ }
+]
