@@ -68,11 +68,18 @@ def mosaic_fast(name, src, z, lon0, lat0, lon1, lat1):
     else: img.save(fn, quality=92)
     meta = dict(name=name, source=src, z=z, tile_x0=x0, tile_y0=y0, tiles_w=x1 - x0 + 1, tiles_h=y1 - y0 + 1, ok=ok, n=len(coords))
     print(meta); return meta
-jobs = [
-  ('sat_z3w', 'eox', 3, -179.9, -84.0, 179.9, 84.0),
-  ('dem_z3w', 'terrain', 3, -179.9, -84.0, 179.9, 84.0),
-  ('sat_z5r', 'eox', 5, 90.0, -15.0, 185.0, 58.0),
-  ('dem_z5r', 'terrain', 5, 90.0, -15.0, 185.0, 58.0),
-]
-metas = [mosaic_fast(*j) for j in jobs]
-json.dump(metas, open(f'{OUT}/sat2.json', 'w'), indent=1)
+BM = {
+  'bm_clouds_8k.jpg': ['https://eoimages.gsfc.nasa.gov/images/imagerecords/57000/57735/land_ocean_ice_cloud_8192.jpg',
+                       'https://eoimages.gsfc.nasa.gov/images/imagerecords/57000/57735/land_ocean_ice_cloud_2048.jpg'],
+  'bm_cloudmap_8k.jpg': ['https://eoimages.gsfc.nasa.gov/images/imagerecords/57000/57747/cloud_combined_8192.jpg',
+                         'https://eoimages.gsfc.nasa.gov/images/imagerecords/57000/57747/cloud_combined_2048.jpg'],
+  'bm_night_3k.jpg': ['https://eoimages.gsfc.nasa.gov/images/imagerecords/79000/79765/dnb_land_ocean_ice.2012.3600x1800.jpg'],
+}
+for fn, urls in BM.items():
+    for u in urls:
+        b_ = get(u)
+        if b_ and len(b_) > 10000:
+            open(f'{OUT}/{fn}', 'wb').write(b_); print('ok', fn, u, len(b_)); break
+        print('fail', u)
+metas = []
+json.dump(metas, open(f'{OUT}/sat3.json', 'w'), indent=1)
