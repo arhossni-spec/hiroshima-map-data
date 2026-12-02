@@ -12,6 +12,14 @@ def metal(name='alu', col=(0.50, 0.51, 0.52), rough=0.5):
     nt = m.node_tree; n = nt.nodes.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = 1.6
     mr = nt.nodes.new('ShaderNodeMapRange'); mr.inputs['To Min'].default_value = rough - .08; mr.inputs['To Max'].default_value = rough + .12
     nt.links.new(n.outputs['Fac'], mr.inputs['Value']); nt.links.new(mr.outputs['Result'], bs.inputs['Roughness'])
+    # panel seams: brick texture in object space -> darker thin lines + bump; plus panel-to-panel tone variation
+    tc = nt.nodes.new('ShaderNodeTexCoord'); br = nt.nodes.new('ShaderNodeTexBrick')
+    br.inputs['Scale'].default_value = 0.55; br.inputs['Mortar Size'].default_value = 0.012; br.offset = 0.5
+    br.inputs['Color1'].default_value = (*[c * 1.04 for c in col], 1); br.inputs['Color2'].default_value = (*[c * 0.93 for c in col], 1)
+    br.inputs['Mortar'].default_value = (col[0] * .45, col[1] * .45, col[2] * .45, 1)
+    nt.links.new(tc.outputs['Object'], br.inputs['Vector']); nt.links.new(br.outputs['Color'], bs.inputs['Base Color'])
+    bump = nt.nodes.new('ShaderNodeBump'); bump.inputs['Strength'].default_value = 0.25; bump.inputs['Distance'].default_value = 0.01
+    nt.links.new(br.outputs['Fac'], bump.inputs['Height']); nt.links.new(bump.outputs['Normal'], bs.inputs['Normal'])
     return m
 def flat(name, col, rough=.6, alpha=1.0, emit=None):
     m = bpy.data.materials.get(name)
@@ -120,6 +128,18 @@ def build(name='B29', coll=None, tail_mark=True, props_spin=True, blades=False, 
     # vertical fin (tall B-29 tail)
     bm = bmesh.new(); vsurface(bm, [(-9.8 - f * 4.6, 1.0 + f * 7.3, 6.6 + (2.2 - 6.6) * f, .45 + (.14 - .45) * f) for f in [k / 6 for k in range(7)]])
     mkobj(name + '_fin', bm, AL, root, coll)
+    if tail_mark:
+        WH = flat('white', (.85, .85, .85), .5)
+        def txt(body, size, loc, rot, mat, ext=.004):
+            cu = bpy.data.curves.new(name + body, 'FONT'); cu.body = body; cu.size = size; cu.align_x = 'CENTER'; cu.align_y = 'CENTER'; cu.extrude = ext
+            to = bpy.data.objects.new(name + '_' + body, cu); coll.objects.link(to); to.parent = root; to.location = loc; to.rotation_euler = rot; cu.materials.append(mat); return to
+        # name painted on the left side of the nose, below the cockpit
+        NAMES = {'EnolaGay': ('ENOLA GAY', '82'), 'GreatArtiste': ('THE GREAT ARTISTE', '89'), 'NecessaryEvil': ('NECESSARY EVIL', '91')}
+        nm_, no_ = NAMES.get(name, ('', ''))
+        if nm_: txt(nm_, .42 if len(nm_) < 12 else .32, (9.6, 1.47, -.15), (math.radians(90), 0, math.pi), BK)
+        for sd in (1, -1):
+            txt(no_ or ' ', .62, (11.2, sd * 1.43, .25), (math.radians(90), 0, math.pi if sd > 0 else 0), BK)
+            txt('R', 1.1, (-14.6, sd * .23, 5.0), (math.radians(90), 0, math.pi if sd > 0 else 0), WH)
     if tail_mark:  # black circle R marking (6th Bomb Group, used on 6 Aug 1945)
         bpy.ops.mesh.primitive_circle_add(vertices=32, radius=0.85, fill_type='NGON')
         for side in (1, -1):
@@ -127,7 +147,7 @@ def build(name='B29', coll=None, tail_mark=True, props_spin=True, blades=False, 
             if side == -1: coll.objects.link(o)
             for c_ in list(o.users_collection):
                 if c_ != coll: c_.objects.unlink(o)
-            o.parent = root; o.rotation_euler = (math.radians(90), 0, 0); o.location = (-14.6, side * .2, 5.0); o.data.materials.clear(); o.data.materials.append(BK)
+            o.parent = root; o.rotation_euler = (math.radians(90), 0, 0); o.location = (-14.6, side * .21, 5.0); o.data.materials.clear(); o.data.materials.append(BK)
     # bomb bay doors (forward bay), hinged at fuselage sides, open = rotate
     doors = []
     for s in (1, -1):
@@ -136,11 +156,12 @@ def build(name='B29', coll=None, tail_mark=True, props_spin=True, blades=False, 
         dobj = mkobj(f'{name}_door{s}', bm, AL, root, coll, smooth=False)
         piv = bpy.data.objects.new(f'{name}_doorpiv{s}', None); coll.objects.link(piv); piv.parent = root; piv.location = (3.2, s * 1.05, -1.0)
         dobj.parent = piv; dobj.location = (-3.2, -s * 1.05, 1.0); piv.rotation_mode = 'XYZ'; doors.append((piv, s))
-    # gun turrets (blisters) top and belly
-    for x, z in [(8.0, 1.45), (-2.0, 1.45), (6.5, -1.45), (-6.5, -1.45)]:
-        bpy.ops.mesh.primitive_uv_sphere_add(radius=.55, segments=16, ring_count=8); t_ = bpy.context.active_object
-        for c_ in list(t_.users_collection): c_.objects.unlink(t_)
-        coll.objects.link(t_); t_.parent = root; t_.location = (x, 0, z); t_.scale = (1.3, 1, .7); t_.data.materials.append(GL)
+    # Silverplate B-29 (Enola Gay): all remote turrets removed, only the tail gunner's glazed position and twin guns remain
+    bm = bmesh.new(); loft(bm, [(-16.2, .32, .42, .74), (-16.85, .22, .30, .78), (-17.25, .05, .08, .8)], 18); mkobj(f'{name}_tailglass', bm, GL, root, coll)
+    for dy in (-.12, .12):
+        bpy.ops.mesh.primitive_cylinder_add(radius=.035, depth=1.1, location=(-17.6, dy, .72), rotation=(0, math.radians(90), 0)); g_ = bpy.context.active_object
+        for c_ in list(g_.users_collection): c_.objects.unlink(g_)
+        coll.objects.link(g_); g_.parent = root; g_.data.materials.append(BK)
     # cockpit frame bands on the glazed nose
     for k in range(4):
         bm = bmesh.new(); xx = N - .35 - k * .38; rr = .8 + k * .17
