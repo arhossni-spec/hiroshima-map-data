@@ -48,7 +48,7 @@ def mosaic(name, src, z, lon0, lat0, lon1, lat1):
     print(meta); return meta
 
 jobs = [
-  ('pacific_dem_z6', 'terrain', 6, 120.0, 10.0, 150.0, 42.0),
+  ('pacific_dem_z6', 'terrain', 6, 116.0, 6.0, 163.0, 45.0),
   ('pacific_dem_z7', 'terrain', 7, 124.0, 30.0, 142.0, 40.0),
 ]
 metas = [mosaic(*j) for j in jobs]
