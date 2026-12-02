@@ -69,13 +69,10 @@ def mosaic_fast(name, src, z, lon0, lat0, lon1, lat1):
     meta = dict(name=name, source=src, z=z, tile_x0=x0, tile_y0=y0, tiles_w=x1 - x0 + 1, tiles_h=y1 - y0 + 1, ok=ok, n=len(coords))
     print(meta); return meta
 jobs = [
-  ('sat_z7', 'eox', 7, 123.0, 11.0, 154.0, 39.5),
-  ('sat_z9', 'eox', 9, 127.5, 30.5, 140.5, 38.5),
-  ('sat_z11', 'eox', 11, 131.3, 33.6, 133.7, 35.1),
-  ('sat_z13', 'eox', 13, 132.15, 34.15, 132.8, 34.6),
-  ('dem_z8', 'terrain', 8, 127.5, 30.5, 140.5, 38.5),
-  ('dem_z10', 'terrain', 10, 131.3, 33.6, 133.7, 35.1),
-  ('dem_z12', 'terrain', 12, 132.15, 34.15, 132.8, 34.6),
+  ('sat_z3w', 'eox', 3, -179.9, -84.0, 179.9, 84.0),
+  ('dem_z3w', 'terrain', 3, -179.9, -84.0, 179.9, 84.0),
+  ('sat_z5r', 'eox', 5, 90.0, -15.0, 185.0, 58.0),
+  ('dem_z5r', 'terrain', 5, 90.0, -15.0, 185.0, 58.0),
 ]
 metas = [mosaic_fast(*j) for j in jobs]
-json.dump(metas, open(f'{OUT}/sat.json', 'w'), indent=1)
+json.dump(metas, open(f'{OUT}/sat2.json', 'w'), indent=1)
