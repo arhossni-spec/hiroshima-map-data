@@ -1,0 +1,41 @@
+name: render 2.5D map film
+on:
+  push:
+    paths: ['map25/go.txt']
+permissions:
+  contents: write
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        job: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - run: pip install bpy==5.3.0 numpy scipy pillow
+      - name: render
+        run: |
+          A=$(( ${{ matrix.job }} * 63 )); B=$(( A + 62 ))
+          echo "$A" > /tmp/a.txt
+          python map25/scene.py --frames $A $B --res 1920 1080 --samples 24 --out /tmp/out/m25
+      - name: encrypt and store
+        run: |
+          A=$(cat /tmp/a.txt); NAME=$(printf "m25-%04d" $A)
+          tar -C /tmp/out -cf /tmp/$NAME.tar m25
+          openssl rand -hex 32 > /tmp/k.bin
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in /tmp/$NAME.tar -out /tmp/$NAME.bin -pass file:/tmp/k.bin
+          openssl pkeyutl -encrypt -pubin -inkey map25/filmpub.pem -in /tmp/k.bin -out /tmp/$NAME.key
+          rm -f /tmp/k.bin /tmp/$NAME.tar
+          git config user.name "render-bot"; git config user.email "render-bot@users.noreply.github.com"
+          for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+            git fetch origin film-out && git checkout -B film-out origin/film-out || git checkout --orphan film-out
+            git rm -rq --cached . 2>/dev/null || true
+            mkdir -p enc && cp /tmp/$NAME.bin /tmp/$NAME.key enc/
+            git add enc && git commit -qm "map25 $NAME" && git push origin film-out && break
+            sleep $((RANDOM % 25 + 5)); git reset -q --hard
+          done
