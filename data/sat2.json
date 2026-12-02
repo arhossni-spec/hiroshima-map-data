@@ -1,0 +1,46 @@
+[
+ {
+  "name": "sat_z3w",
+  "source": "eox",
+  "z": 3,
+  "tile_x0": 0,
+  "tile_y0": 0,
+  "tiles_w": 8,
+  "tiles_h": 8,
+  "ok": 64,
+  "n": 64
+ },
+ {
+  "name": "dem_z3w",
+  "source": "terrain",
+  "z": 3,
+  "tile_x0": 0,
+  "tile_y0": 0,
+  "tiles_w": 8,
+  "tiles_h": 8,
+  "ok": 64,
+  "n": 64
+ },
+ {
+  "name": "sat_z5r",
+  "source": "eox",
+  "z": 5,
+  "tile_x0": 24,
+  "tile_y0": 9,
+  "tiles_w": 9,
+  "tiles_h": 9,
+  "ok": 72,
+  "n": 81
+ },
+ {
+  "name": "dem_z5r",
+  "source": "terrain",
+  "z": 5,
+  "tile_x0": 24,
+  "tile_y0": 9,
+  "tiles_w": 9,
+  "tiles_h": 9,
+  "ok": 72,
+  "n": 81
+ }
+]
