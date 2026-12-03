@@ -20,12 +20,12 @@ jobs:
       - run: pip install bpy==5.3.0
       - name: render
         run: |
-          python -c "import json;d=json.load(open('cloud/spec.json'));j=${{ matrix.job }};json.dump(d[j*20:(j+1)*20],open('/tmp/part.json','w'))"
+          python -c "import json;d=json.load(open('cloud/spec.json'));j=${{ matrix.job }};json.dump(d[j*18:(j+1)*18],open('/tmp/part.json','w'))"
           mkdir -p /tmp/out/cloud
           CLOUD_RES=640 CLOUD_SPP=20 python cloud/cloud.py /tmp/out/cloud /tmp/part.json
       - name: encrypt and store
         run: |
-          NAME=$(printf "cl-%02d" ${{ matrix.job }})
+          NAME=$(printf "cx-%02d" ${{ matrix.job }})
           tar -C /tmp/out -cf /tmp/$NAME.tar cloud
           openssl rand -hex 32 > /tmp/k.bin
           openssl enc -aes-256-cbc -pbkdf2 -salt -in /tmp/$NAME.tar -out /tmp/$NAME.bin -pass file:/tmp/k.bin
