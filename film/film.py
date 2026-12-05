@@ -62,9 +62,9 @@ def linearize():
         for fc in fcs:
             for kp in fc.keyframe_points: kp.interpolation = 'LINEAR'
 
-def fly(obj, path_fn, frames, bank_gain=1.0, max_bank=60, pitch_extra=None, roll_extra=None):
+def fly(obj, path_fn, frames, bank_gain=1.0, max_bank=60, pitch_extra=None, roll_extra=None, max_roll_rate=None):
     """key an aircraft along pos(t) (t in seconds) with heading from velocity and bank from turn rate"""
-    obj.rotation_mode = 'XYZ'; prev_yaw = None
+    obj.rotation_mode = 'XYZ'; prev_yaw = None; prev_bank = None
     for f in frames:
         t = f / FPS; dt = 1 / FPS
         p0, p1, p2 = path_fn(t - dt), path_fn(t), path_fn(t + dt)
@@ -76,6 +76,9 @@ def fly(obj, path_fn, frames, bank_gain=1.0, max_bank=60, pitch_extra=None, roll
         yr = math.atan2(va.x * vb.y - va.y * vb.x, va.dot(vb)) / h_
         bank = -math.atan(sp * yr / G0) * bank_gain; bank = max(-math.radians(max_bank), min(math.radians(max_bank), bank))
         if roll_extra: bank += roll_extra(t)
+        if max_roll_rate and prev_bank is not None:
+            lim = math.radians(max_roll_rate) / FPS; bank = max(prev_bank - lim, min(prev_bank + lim, bank))
+        prev_bank = bank
         pe = pitch_extra(t) if pitch_extra else 0
         if prev_yaw is not None:
             while yaw - prev_yaw > math.pi: yaw -= 2 * math.pi
@@ -401,7 +404,7 @@ elif SHOT in ('s3', 's4', 's5', 's6', 'd1'):
         def lead(t):
             i = min(max(int((t + 2.0) * 240), 0), len(TURN) - 1); return TURN[i][1].copy()
         eg, doors = b29.build('EnolaGay')
-        fly(eg, lead, range(F0 - 1, F1 + 2), bank_gain=1.0, max_bank=60)
+        fly(eg, lead, range(F0 - 1, F1 + 2), bank_gain=1.0, max_bank=60, max_roll_rate=30)
         spin_props(eg, frames)
         for piv, s_ in doors:
             piv.rotation_mode = 'XYZ'
@@ -496,7 +499,7 @@ elif SHOT in ('s3', 's4', 's5', 's6', 'd1'):
             i = min(max(int((tau + 3.0) * 120), 0), len(TURN) - 1); return TURN[i].copy()
         def lead(t): return lead_raw(phys(t))
         eg, doors = b29.build('EnolaGay')
-        fly(eg, lead, range(F0 - 1, F1 + 2), bank_gain=1.0, max_bank=60)
+        fly(eg, lead, range(F0 - 1, F1 + 2), bank_gain=1.0, max_bank=60, max_roll_rate=30)
         spin_props(eg, frames)
         for piv, s_ in doors:
             piv.rotation_mode = 'XYZ'
