@@ -70,8 +70,10 @@ def fly(obj, path_fn, frames, bank_gain=1.0, max_bank=60, pitch_extra=None, roll
         p0, p1, p2 = path_fn(t - dt), path_fn(t), path_fn(t + dt)
         v = (p2 - p0) / (2 * dt); sp = max(v.length, 1e-3)
         yaw = math.atan2(v.y, v.x); pitch = math.atan2(v.z, math.hypot(v.x, v.y))
-        va = (p1 - p0) / dt; vb = (p2 - p1) / dt
-        yr = math.atan2(va.x * vb.y - va.y * vb.x, va.dot(vb)) / dt
+        h_ = 0.4   # yaw rate over a wide window: float noise on a 1/30 s step made the wings flick +-5 deg every frame
+        q0, q1, q2 = path_fn(t - h_), p1, path_fn(t + h_)
+        va = (q1 - q0) / h_; vb = (q2 - q1) / h_
+        yr = math.atan2(va.x * vb.y - va.y * vb.x, va.dot(vb)) / h_
         bank = -math.atan(sp * yr / G0) * bank_gain; bank = max(-math.radians(max_bank), min(math.radians(max_bank), bank))
         if roll_extra: bank += roll_extra(t)
         pe = pitch_extra(t) if pitch_extra else 0
@@ -246,13 +248,15 @@ if SHOT == 's1':
     # coral runway strip, 60 m wide, plus edge lights every 60 m
     rm = bpy.data.materials.new('coral'); rm.use_nodes = True; rm.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.16, .155, .14, 1)
     rm.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = .95
-    _gs = {}
+    # runway profile: sampled every 10 m, heavily smoothed, cubic -> no kinks (kinks made the plane pitch and the camera bob jitter)
+    from scipy.ndimage import gaussian_filter1d as _gf
+    from scipy.interpolate import CubicSpline as _CS
+    _ss = np.arange(-300, Lr + 310, 10.0)
+    _zz = np.array([ground(A + dh * max(-300, min(s_, Lr + 300))) for s_ in _ss]) + .8
+    _zs = _gf(_zz, 12, mode='nearest'); _prof = _CS(_ss, _zs)
+    _gs = {int(k): float(v) for k, v in zip(range(len(_ss)), _zs)}
     def ground_s(s):
-        k_ = int(min(max(s, 0), Lr) // 20)
-        if k_ not in _gs: _gs[k_] = ground(A + dh * (k_ * 20)) + .8
-        k2 = min(k_ + 1, int(Lr // 20))
-        if k2 not in _gs: _gs[k2] = ground(A + dh * (k2 * 20)) + .8
-        u_ = (min(max(s, 0), Lr) - k_ * 20) / 20; return _gs[k_] * (1 - u_) + _gs[k2] * u_
+        return float(_prof(min(max(s, -300), Lr + 300)))
     sv, sf = [], []
     nseg = int((Lr + 240) // 20)
     for i in range(nseg + 1):
@@ -284,7 +288,7 @@ if SHOT == 's1':
         return A + dh * s + Vector((0, 0, z - A.z))
     def pitch_x(t):  # rotation: nose up before the climb
         return math.radians(5) * sm((t - 1.9) / 0.8) - math.radians(1.0) * sm((t - 4.5) / 1.5)
-    fly(eg, pos, [f for f in range(F0 - 1, F1 + 2)], pitch_extra=lambda t: -pitch_x(t))
+    fly(eg, pos, [f for f in range(F0 - 1, F1 + 2)], bank_gain=0.0, pitch_extra=lambda t: -pitch_x(t))
     spin_props(eg, frames)
     cam = camera(42)
     for f in frames:
@@ -292,7 +296,7 @@ if SHOT == 's1':
         # camera: low, 260 m off the runway's south side near the east end, slow lateral dolly east and rise
         # tracking car alongside: 48 m off the left wing, slightly ahead, low; it slows after lift-off so the bomber climbs away
         pv = pos(t); s_cam = s_start + v0 * t + 0.5 * a_roll * min(t, 3.6) ** 2 + (a_roll * 3.6) * max(0, t - 3.6) - 9.0 * max(0, t - 3.6) ** 2 * 0.5
-        eye = A + dh * (s_cam + 55) - side * 92 + Vector((0, 0, 0)); eye.z = ground(eye) + 8 + 16 * sm((t - 3.5) / 3)
+        eye = A + dh * (s_cam + 55) - side * 92 + Vector((0, 0, 0)); eye.z = ground_s(s_cam + 55) + 7.2 + 16 * sm((t - 3.5) / 3)
         tgt = pv + dh * 4 + Vector((0, 0, 1.5))
         r = look_rot(eye, tgt); key_obj(cam, f, eye, r)
     EXP = 0.9; LOOK = 'AgX - Medium High Contrast'
@@ -567,6 +571,12 @@ except Exception: pass
 sc.view_settings.exposure = float(arg('--exp', 1, str(EXP)))
 sc.render.image_settings.file_format = 'JPEG'; sc.render.image_settings.quality = 92
 os.makedirs(OUT, exist_ok=True)
+if os.environ.get('DUMP'):
+    import json as _j; out = []
+    for f in frames:
+        sc.frame_set(f); c = sc.camera.matrix_world; e = bpy.data.objects.get('EnolaGay')
+        out.append([list(c.translation), list(c.to_euler()), list(e.matrix_world.translation) if e else None, list(e.matrix_world.to_euler()) if e else None])
+    _j.dump(out, open(os.environ['DUMP'], 'w')); sys.exit(0)
 for f in (ONLY or frames):
     sc.frame_set(f); sc.render.filepath = os.path.join(OUT, f'f{f:04d}.jpg')
     bpy.ops.render.render(write_still=True); print('rendered', SHOT, f, flush=True)
