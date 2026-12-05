@@ -320,9 +320,12 @@ elif SHOT == 's2':
         key_obj(cam, f, eye, look_rot(eye, tgt))
     EXP = 0.2
 
-elif SHOT in ('s3', 's4', 's5', 's6'):
+elif SHOT in ('s3', 's4', 's5', 's6', 'd1'):
     import city
-    C = city.build(sc)
+    if SHOT == 'd1':
+        C = city.build(sc, BLD=os.path.join(HERE, 'nobuild.json'), GROUND='ground_col.jpg', REGION='region_col.jpg', HAZE=(0.60, 0.67, 0.76, 1))
+    else:
+        C = city.build(sc)
     sun = world_sky(sun_el=34, sun_az=97, strength=0.2, air=1.2, dust=1.6); EXP = -3.0
     # Aioi Bridge aim point, bomb run heading 264 deg, release 08:15:17 at 9,470 m, 43 s fall to 600 m
     AIM = Vector((*C['to_xy'](*C['merc'](132.4528, 34.3955)), 0))
@@ -349,7 +352,7 @@ elif SHOT in ('s3', 's4', 's5', 's6'):
     ul8 = me8.uv_layers.new(name='UVMap'); lp = np.zeros(len(me8.loops), np.int32); me8.loops.foreach_get('vertex_index', lp); ul8.data.foreach_set('uv', np.array(uv8, np.float32)[lp].ravel())
     for p_ in me8.polygons: p_.use_smooth = True
     mj = bpy.data.materials.new('japan'); mj.use_nodes = True; nt = mj.node_tree; bs = nt.nodes['Principled BSDF']
-    tx = nt.nodes.new('ShaderNodeTexImage'); tx.image = bpy.data.images.load(os.path.join(HERE, 'data', 'japan1945_z8.png')); tx.image.alpha_mode = 'STRAIGHT'; tx.interpolation = 'Cubic'
+    tx = nt.nodes.new('ShaderNodeTexImage'); tx.image = bpy.data.images.load(os.path.join(HERE, 'data', 'japan_col_z8.png' if SHOT == 'd1' else 'japan1945_z8.png')); tx.image.alpha_mode = 'STRAIGHT'; tx.interpolation = 'Cubic'
     nt.links.new(tx.outputs['Color'], bs.inputs['Base Color']); nt.links.new(tx.outputs['Alpha'], bs.inputs['Alpha']); bs.inputs['Roughness'].default_value = .9
     oj = bpy.data.objects.new('japan', me8); oj.data.materials.append(mj); sc.collection.objects.link(oj)
     # curved sea
@@ -358,7 +361,9 @@ elif SHOT in ('s3', 's4', 's5', 's6'):
     sea.data.materials.append(mat_ocean('sea', deep=(0.022, 0.024, 0.026), scale=0.002, bumpk=0.08)); sea.data.materials[0].node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = 0.32
     for p_ in sea.data.polygons: p_.use_smooth = True
     if os.environ.get('NOJAPAN'): bpy.data.objects.remove(oj)
-    if not os.environ.get('NOCLOUD'): cloud_deck(2600, layers=1, cover=0.70, scale=2.4e-4, dens=0.95, sharp=0.04, size=140000)
+    if not os.environ.get('NOCLOUD'):
+        if SHOT == 'd1': cloud_deck(2600, layers=1, cover=0.68, scale=3.0e-4, dens=0.9, sharp=0.06, size=140000)   # under 3/10 over the city (Straight Flush)
+        else: cloud_deck(2600, layers=1, cover=0.70, scale=2.4e-4, dens=0.95, sharp=0.04, size=140000)
     if SHOT == 's3':
         # approach: formation 30 km out, camera above and behind, the city and the bay ahead
         T_REL = 20.0   # seconds (shot time) when release would occur
@@ -455,6 +460,77 @@ elif SHOT in ('s3', 's4', 's5', 's6'):
             eye = pc - fwd * 9 + rgt * 2.5 + Vector((0, 0, 6))
             tgt = p + fwd * 1 + Vector((0, 0, -1.5))
             key_obj(cam, f, eye, look_rot(eye, tgt))
+    elif SHOT == 'd1':
+        # ONE continuous shot: ride beside the Enola Gay, bomb away, the bomber rolls into its 155 deg escape turn and leaves frame,
+        # the camera lets the plane go and stays with Little Boy as it falls toward the city (43 s compressed into ~6 s)
+        TR = 1.6
+        T1 = TR + 0.8; TE = 7.7
+        def phys(t):   # seconds since release, real time first, then a long speed ramp
+            if t <= T1: return t - TR
+            x = (t - T1) / (TE - T1); return (T1 - TR) + (t - T1) + 24.0 * min(x, 1.2) ** 2.4
+        # bomb fall with drag, solved to 8,870 m in 43 s and ~4.6 km forward throw
+        _ts = np.linspace(0, 45, 4501); dt_ = _ts[1]
+        vt = 330.0; kq = G0 / vt ** 2; vz = 0.0; z = 0.0; Z_ = []
+        for _ in _ts: Z_.append(z); vz += (G0 - kq * vz * vz) * dt_; z += vz * dt_
+        Z_ = np.array(Z_); Z_ *= 8870.0 / np.interp(43.0, _ts, Z_)
+        cdr = 0.0185; X_ = 147.0 / cdr * (1 - np.exp(-cdr * _ts)); X_ *= 4600.0 / np.interp(43.0, _ts, X_)
+        def bombp(tau):
+            if tau <= 0: return lead_raw(tau) + Vector((0, 0, -1.8)) + fwd * 2.5
+            return REL + fwd * float(np.interp(tau, _ts, X_)) + Vector((0, 0, -1.8 - float(np.interp(tau, _ts, Z_))))
+        _turn = {}
+        def _build_turn():
+            dt = 1 / 120; t = -3.0; p = REL - fwd * V * 3.0; psi = HDG; z = REL.z; out = []
+            while t < 50:
+                w = (V / 1600.0) * sm((t - 0.8) / 2.5)
+                psi -= w * dt
+                if t > 0: z += (9 * (sm((t + dt) / .6) - sm(t / .6))) - 10 * sm((t - 1.5) / 2) * dt
+                p = p + Vector((math.cos(psi), math.sin(psi), 0)) * V * dt; p.z = z
+                out.append(p.copy()); t += dt
+            return out
+        TURN = _build_turn()
+        def lead_raw(tau):
+            i = min(max(int((tau + 3.0) * 120), 0), len(TURN) - 1); return TURN[i].copy()
+        def lead(t): return lead_raw(phys(t))
+        eg, doors = b29.build('EnolaGay')
+        fly(eg, lead, range(F0 - 1, F1 + 2), bank_gain=1.0, max_bank=60)
+        spin_props(eg, frames)
+        for piv, s_ in doors:
+            piv.rotation_mode = 'XYZ'
+            for f in frames:
+                t = f / FPS; a = math.radians(85) * sm((t - 0.1) / 0.8) * (1 - sm((t - 3.0) / 1.0))
+                piv.rotation_euler = (s_ * a, 0, 0); piv.keyframe_insert('rotation_euler', frame=f)
+        ga, _ = b29.build('GreatArtiste')
+        fly(ga, lambda t: lead_raw(min(phys(t), 0.0)) + fwd * V * max(0, phys(t)) - fwd * 260 + rgt * 150 + Vector((0, 0, 30)) - rgt * 400 * sm((phys(t) - 1.0) / 6.0), range(F0 - 1, F1 + 2))
+        spin_props(ga, frames)
+        lb = b29.little_boy(); lb.rotation_mode = 'XYZ'
+        for f in frames:
+            t = f / FPS; tau = phys(t); p = bombp(tau)
+            if tau <= 0:
+                pitch = 0.0
+            else:
+                v = bombp(tau + .05) - bombp(max(tau - .05, 1e-3))
+                pitch = -math.atan2(v.z, max(1e-3, v.x * fwd.x + v.y * fwd.y))
+            wob = .04 * math.sin(t * 3.1) * sm(tau / 1.5)
+            key_obj(lb, f, p, Euler((wob, pitch, HDG), 'XYZ'))
+        cam = camera(30)
+        AIMG = AIM + Vector((0, 0, 0))
+        for f in frames:
+            t = f / FPS; tau = phys(t)
+            # A: chase beside the bomber, looking down past it toward the city ahead
+            pa = lead_raw(min(tau, 0.25))
+            eyeA = pa - fwd * 62 - rgt * 30 + Vector((0, 0, 24)) + fwd * V * max(0, tau - 0.25)
+            tgA = lead_raw(min(tau, 0.25)) + fwd * 120 + rgt * 8 + Vector((0, 0, -62)) + fwd * V * max(0, tau - 0.25)
+            # B: let the bomber go; ride behind and above Little Boy, slowly losing ground so the city opens up below it
+            bp = bombp(tau)
+            lag = 1.0 + 0.9 * sm((t - 3.0) / 4.7)
+            back = (bp - AIMG).normalized()
+            Db = 12 + 14 * sm((t - 3.0) / 4.7); eyeB = bp + back * Db - rgt * Db * .55 + fwd * Db * .25
+            tgB = bp + (AIMG - bp).normalized() * Db * .4
+            w = sm((t - TR - 0.15) / 2.4)
+            eye = eyeA.lerp(eyeB, w); tg = tgA.lerp(tgB, w)
+            cam.data.lens = 32 + 4 * sm((t - 3.5) / 4.0); cam.data.keyframe_insert('lens', frame=f)
+            key_obj(cam, f, eye, look_rot(eye, tg))
+        EXP = -3.0
     elif SHOT == 's6':
         # 40 s after release: behind the Enola Gay, already turned to 059 deg, looking back past the tail at the city
         Rr = 1600.0

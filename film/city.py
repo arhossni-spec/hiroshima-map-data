@@ -3,7 +3,7 @@ import bpy, json, math, os, random
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 HYPO = (132.4550, 34.3944)
-def build(sc, BLD=None, GROUND='ground1945.jpg'):
+def build(sc, BLD=None, GROUND='ground1945.jpg', REGION='region1945.jpg', HAZE=(0.70, 0.67, 0.60, 1)):
     BLD = BLD or os.path.join(HERE, 'buildings1945.json')
     G = json.load(open(os.path.join(HERE, 'ground.json')))
     dem = np.load(os.path.join(HERE, 'dem.npy'))
@@ -25,7 +25,7 @@ def build(sc, BLD=None, GROUND='ground1945.jpg'):
 
     # ---------- materials ----------
     img = bpy.data.images.load(os.path.join(HERE, GROUND))
-    imgR = bpy.data.images.load(os.path.join(HERE, 'region1945.jpg'))
+    imgR = bpy.data.images.load(os.path.join(HERE, REGION))
     def haze_mix(nt, col_out):
         """aerial perspective: blend toward a soft blue-grey haze with distance from camera"""
         cam = nt.nodes.new('ShaderNodeCameraData')
@@ -33,7 +33,7 @@ def build(sc, BLD=None, GROUND='ground1945.jpg'):
         mr.inputs['To Min'].default_value = 0.0; mr.inputs['To Max'].default_value = 0.35
         nt.links.new(cam.outputs['View Z Depth'], mr.inputs['Value'])
         mix = nt.nodes.new('ShaderNodeMix'); mix.data_type = 'RGBA'
-        mix.inputs['B'].default_value = (0.70, 0.67, 0.60, 1)
+        mix.inputs['B'].default_value = HAZE
         nt.links.new(mr.outputs['Result'], mix.inputs['Factor']); nt.links.new(col_out, mix.inputs['A'])
         return mix.outputs['Result']
     def ground_mat(im=None, name='ground'):
@@ -95,7 +95,7 @@ def build(sc, BLD=None, GROUND='ground1945.jpg'):
         for i in range(rw):
             px = (RG['x0'] + i * RG['gs']) * fz; py = (RG['y0'] + j * RG['gs']) * fz
             x, y = to_xy(px, py); zz = float(rdem[j, i])
-            if G['x0'] + 700 < px < G['x0'] + G['W'] - 700 and G['y0'] + 700 < py < G['y0'] + G['H'] - 700: zz -= 6
+            if G['x0'] + 700 < px < G['x0'] + G['W'] - 700 and G['y0'] + 700 < py < G['y0'] + G['H'] - 700: zz -= 90
             rv.append((x, y, zz - (x * x + y * y) / (2 * 6371000.0)))
     rfaces = [(r * rw + c, r * rw + c + 1, (r + 1) * rw + c + 1, (r + 1) * rw + c) for r in range(rh - 1) for c in range(rw - 1)]
     rme = bpy.data.meshes.new('region'); rme.from_pydata(rv, [], rfaces); rme.update()

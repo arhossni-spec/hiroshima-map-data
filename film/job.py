@@ -1,5 +1,5 @@
 import sys, os
-SHOTS = [('s1', 210), ('s2', 240), ('s3', 240), ('s4', 240), ('s5', 210), ('s6', 150)]
+SHOTS = [('s1', 210), ('s2', 240), ('s3', 240), ('s4', 240), ('s5', 210), ('s6', 150), ('d1', 240)]
 sel = open(os.path.join(os.path.dirname(__file__), 'shots.txt')).read().split() if os.path.exists(os.path.join(os.path.dirname(__file__), 'shots.txt')) else [s for s, _ in SHOTS]
 jobs = []
 for s, n in SHOTS:
