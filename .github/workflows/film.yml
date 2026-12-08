@@ -23,7 +23,7 @@ jobs:
         run: |
           read S A B N <<< "$(python film/job.py ${{ matrix.job }})"
           echo "$S $A $B" > /tmp/job.txt
-          python film/film.py --shot $S --frames $A $B --res 1920 1080 --samples 48 --out /tmp/out/$S
+          python film/film.py --shot $S --frames $A $B $(cat film/quality.txt 2>/dev/null || echo '--res 1920 1080 --samples 48') --out /tmp/out/$S
       - name: encrypt (public key only, frames are unreadable without the private key) and store
         run: |
           read S A B <<< "$(cat /tmp/job.txt)"

@@ -483,20 +483,21 @@ elif SHOT in ('s3', 's4', 's5', 's6', 'd1'):
         cdr = 0.0185; X_ = 147.0 / cdr * (1 - np.exp(-cdr * _ts)); X_ *= 4600.0 / np.interp(43.0, _ts, X_)
         def bombp(tau):
             if tau <= 0: return lead_raw(tau) + Vector((0, 0, -1.8)) + fwd * 2.5
-            return REL + fwd * float(np.interp(tau, _ts, X_)) + Vector((0, 0, -1.8 - float(np.interp(tau, _ts, Z_))))
+            return lead_raw(0.0) + fwd * (2.5 + float(np.interp(tau, _ts, X_))) + Vector((0, 0, -1.8 - float(np.interp(tau, _ts, Z_))))   # continuous with the in-bay position (was a 2.5 m jump at release)
         _turn = {}
         def _build_turn():
             dt = 1 / 120; t = -3.0; p = REL - fwd * V * 3.0; psi = HDG; z = REL.z; out = []
             while t < 50:
                 w = (V / 1600.0) * sm((t - 0.8) / 2.5)
                 psi -= w * dt
-                if t > 0: z += (9 * (sm((t + dt) / .6) - sm(t / .6))) - 10 * sm((t - 1.5) / 2) * dt
+                if t > 0: z += (6 * (sm((t + dt) / 1.6) - sm(t / 1.6))) - 10 * sm((t - 1.5) / 2) * dt   # softer lift after release: the 0.6 s lurch nodded the nose 10 deg
                 p = p + Vector((math.cos(psi), math.sin(psi), 0)) * V * dt; p.z = z
                 out.append(p.copy()); t += dt
             return out
         TURN = _build_turn()
-        def lead_raw(tau):
-            i = min(max(int((tau + 3.0) * 120), 0), len(TURN) - 1); return TURN[i].copy()
+        def lead_raw(tau):   # interpolate between path samples: the old int index snapped the bomber up to 0.75 m per frame (visible jitter)
+            x = min(max((tau + 3.0) * 120, 0.0), len(TURN) - 1.001); i = int(x); a = x - i
+            return TURN[i].lerp(TURN[i + 1], a)
         def lead(t): return lead_raw(phys(t))
         eg, doors = b29.build('EnolaGay')
         fly(eg, lead, range(F0 - 1, F1 + 2), bank_gain=1.0, max_bank=60, max_roll_rate=30)
@@ -520,7 +521,7 @@ elif SHOT in ('s3', 's4', 's5', 's6', 'd1'):
             wob = .04 * math.sin(t * 3.1) * sm(tau / 1.5)
             key_obj(lb, f, p, Euler((wob, pitch, HDG), 'XYZ'))
         cam = camera(30)
-        AIMG = AIM + Vector((0, 0, 0))
+        AIMG = AIM + Vector((0, 0, 0)); EYES = []; TGS = []; BPS = []
         for f in frames:
             t = f / FPS; tau = phys(t)
             # A: chase beside the bomber, looking down past it toward the city ahead
@@ -536,7 +537,12 @@ elif SHOT in ('s3', 's4', 's5', 's6', 'd1'):
             w = sm((t - TR - 0.15) / 2.4)
             eye = eyeA.lerp(eyeB, w); tg = tgA.lerp(tgB, w)
             cam.data.lens = 32 + 4 * sm((t - 3.5) / 4.0); cam.data.keyframe_insert('lens', frame=f)
-            key_obj(cam, f, eye, look_rot(eye, tg))
+            EYES.append(eye - bp); TGS.append(tg - bp); BPS.append(bp.copy())
+        # smooth the camera offset from the bomb (gaussian, 4 frames) so the A to B hand-off has no kinks
+        from scipy.ndimage import gaussian_filter1d as _g
+        _E = _g(np.array([list(v) for v in EYES]), 4, axis=0, mode='nearest'); _T = _g(np.array([list(v) for v in TGS]), 4, axis=0, mode='nearest')
+        for k, f in enumerate(frames):
+            e_ = BPS[k] + Vector(_E[k]); key_obj(cam, f, e_, look_rot(e_, BPS[k] + Vector(_T[k])))
         EXP = -3.0
     elif SHOT == 's6':
         # 40 s after release: behind the Enola Gay, already turned to 059 deg, looking back past the tail at the city
